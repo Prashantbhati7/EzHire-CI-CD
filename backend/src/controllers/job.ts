@@ -59,7 +59,7 @@ const createJob = AsyncHandler(async(req:AuthenticatedRequest,res,next)=>{
     if (user.role==='jobseeker') throw new ApiError(403,"Not Authorized to create job");
     const {title,description,salary,location,job_type,openings,role,work_location,company_id} = req.body;
     if (!title || !description || !salary || !location || !job_type || !openings || !role || !work_location || !company_id) throw new ApiError(400,"All fields are required");
-    const companyResult = await pool.query('SELECT company_id FROM companies WHERE company_id = $1 AND recruiter_id = $2', [company_id, user.user_id]);
+    const companyResult = await pool.query(`SELECT company_id FROM companies WHERE company_id = $1 AND recruiter_id = $2`, [company_id, user.user_id]);
     if (companyResult.rows.length === 0) throw new ApiError(404,"Company Not Found");
     const jobResult = await pool.query(
         'INSERT INTO jobs(title,description,salary,location,job_type,openings,role,work_location,company_id,posted_by_recruiter_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *',

@@ -26,7 +26,24 @@ app.use('/api/utils', utilsRoutes);
 app.use('/api', jobRoutes);
 
 
-app.use((err:ApiError,req:express.Request,res:express.Response,next:express.NextFunction)=>{
-    return res.status(err.statusCode || 500).json({message:err.message})
+app.use((err:any, req:express.Request, res:express.Response, next:express.NextFunction) => {
+    // Explicit ApiError — use its status code
+    if (err.statusCode) {
+        return res.status(err.statusCode).json({ message: err.message });
+    }
+    // JWT errors
+    if (err.name === 'JsonWebTokenError' || err.name === 'NotBeforeError') {
+        return res.status(401).json({ message: 'Invalid token' });
+    }
+    if (err.name === 'TokenExpiredError') {
+        return res.status(401).json({ message: 'Token expired, please login again' });
+    }
+    // Generic "token not found" thrown as plain Error
+    if (err.message === 'token not found') {
+        return res.status(401).json({ message: 'Authentication required' });
+    }
+    // Fallback
+    console.error('Unhandled error:', err);
+    return res.status(500).json({ message: err.message || 'Internal Server Error' });
 })
 export default app;
