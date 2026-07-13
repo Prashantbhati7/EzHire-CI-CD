@@ -1,6 +1,6 @@
 import AsyncHandler from "../utils/AsyncHandler.js";
 import { AuthenticatedRequest } from "../middleware/auth.js";
-import { sql } from "../utils/db.js";
+import { pool } from "../utils/db.js";
 import ApiError from "../utils/ApiError.js";
 import getBuffer from "../utils/buffer.js";
 import axios from "axios";
@@ -14,15 +14,27 @@ const myProfile = AsyncHandler(async(req:AuthenticatedRequest,res,next)=>{
         user
     })
 })
+
 const getUser = AsyncHandler(async(req,res,next)=>{
     const {userId} = req.params;
-    const user = await sql`SELECT u.user_id,u.name,u.email,u.phone_number,u.role,u.bio,u.resume,u.resume_public_id,u.profile_pic,u.profile_pic_public_id,u.subscription, ARRAY_AGG(s.name) Filter (WHERE s.name IS NOT NULL) AS skills FROM users u LEFT JOIN user_skills us ON u.user_id = us.user_id LEFT JOIN skills s ON us.skill_id = s.skill_id WHERE u.user_id = ${userId} GROUP BY u.user_id `;
-    if (user.length === 0) throw new ApiError(404,"User not found");
-    user[0].skills = user[0].skills || [];
+    const result = await pool.query(
+        `SELECT u.user_id,u.name,u.email,u.phone_number,u.role,u.bio,u.resume,u.resume_public_id,
+                u.profile_pic,u.profile_pic_public_id,u.subscription,
+                ARRAY_AGG(s.name) FILTER (WHERE s.name IS NOT NULL) AS skills
+         FROM users u
+         LEFT JOIN user_skills us ON u.user_id = us.user_id
+         LEFT JOIN skills s ON us.skill_id = s.skill_id
+         WHERE u.user_id = $1
+         GROUP BY u.user_id`,
+        [userId]
+    );
+    if (result.rows.length === 0) throw new ApiError(404,"User not found");
+    const user = result.rows[0];
+    user.skills = user.skills || [];
 
     return res.status(200).json({
         success:true,
-        user:user[0]
+        user
     })
 })
 
@@ -33,11 +45,14 @@ const updateUserProfile = AsyncHandler(async(req:AuthenticatedRequest,res,next)=
     const newName = name || user.name;
     const newPhoneNumber = phone_number || user.phone_number;
     const newBio = bio || user.bio;
-    const [updatedUser] = await sql`UPDATE users SET name = ${newName}, phone_number = ${newPhoneNumber}, bio = ${newBio} WHERE user_id = ${user.user_id} RETURNING 
-    user_id,name,email,phone_number,bio`;
+    const result = await pool.query(
+        `UPDATE users SET name=$1, phone_number=$2, bio=$3 WHERE user_id=$4
+         RETURNING user_id,name,email,phone_number,bio`,
+        [newName, newPhoneNumber, newBio, user.user_id]
+    );
     return res.status(200).json({
         success:true,
-        user:updatedUser
+        user:result.rows[0]
     })
 })
 
@@ -61,14 +76,17 @@ const updateProfilePic = AsyncHandler(async(req:AuthenticatedRequest,res,next)=>
         headers:{
             'Content-Type':'application/json'
         }
-    }
-    )
-    const [updatedUser] = await sql`UPDATE users SET profile_pic = ${data.url}, profile_pic_public_id = ${data.public_id} WHERE user_id = ${user.user_id} RETURNING user_id,name,email,profile_pic,profile_pic_public_id`;
-    if (!updatedUser) throw new ApiError(404,"User not Updated");
+    })
+    const result = await pool.query(
+        `UPDATE users SET profile_pic=$1, profile_pic_public_id=$2 WHERE user_id=$3
+         RETURNING user_id,name,email,profile_pic,profile_pic_public_id`,
+        [data.url, data.public_id, user.user_id]
+    );
+    if (result.rows.length === 0) throw new ApiError(404,"User not Updated");
     return res.status(200).json({
         success:true,
         message:"profile Pic updated successfully",
-        user:updatedUser
+        user:result.rows[0]
     })
     
 })
@@ -87,15 +105,18 @@ const updateResume = AsyncHandler(async(req:AuthenticatedRequest,res,next)=>{
         headers:{
             'Content-Type':'application/json'
         }
-    }
-    )
+    })
     console.log("resume upload result is ", uploadResult);
-    const [updatedUser] = await sql`UPDATE users SET resume = ${uploadResult.url}, resume_public_id = ${uploadResult.public_id} where user_id = ${user.user_id} RETURNING user_id,name,email,resume,resume_public_id`;
-    if (!updatedUser) throw new ApiError(404,"User not Updated");
+    const result = await pool.query(
+        `UPDATE users SET resume=$1, resume_public_id=$2 WHERE user_id=$3
+         RETURNING user_id,name,email,resume,resume_public_id`,
+        [uploadResult.url, uploadResult.public_id, user.user_id]
+    );
+    if (result.rows.length === 0) throw new ApiError(404,"User not Updated");
     return res.status(200).json({
         success:true,
         message:"Resume updated successfully",
-        user:updatedUser
+        user:result.rows[0]
     });
 })
 
@@ -109,32 +130,41 @@ const addSkill = AsyncHandler(async(req:AuthenticatedRequest,res,next)=>{
     console.log("skill is ",skill);
     let wasAdded = false;
 
+    const client = await pool.connect();
     try{
-       await sql`BEGIN`;
-        const users = await sql`SELECT * FROM users WHERE user_id = ${user_id}` ;
-        if (users.length === 0){
+        await client.query('BEGIN');
+        const users = await client.query('SELECT * FROM users WHERE user_id = $1', [user_id]);
+        if (users.rows.length === 0){
             throw new ApiError(404,"User not found");
         }
         
-        const [addedSkill] = await sql`INSERT INTO skills(name) VALUES (${skill.trim()}) ON CONFLICT (name)  DO UPDATE SET name = EXCLUDED.name RETURNING skill_id`;
-        
-        const skillId =   addedSkill.skill_id;
+        const addedSkillResult = await client.query(
+            `INSERT INTO skills(name) VALUES ($1) ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING skill_id`,
+            [skill.trim()]
+        );
+        const skillId = addedSkillResult.rows[0].skill_id;
        
-        const insertionResult = await sql`INSERT INTO user_skills(user_id,skill_id) VALUES (${user_id},${skillId}) ON CONFLICT (user_id,skill_id) DO NOTHING RETURNING user_id `;
-        if (insertionResult.length >0 ){
+        const insertionResult = await client.query(
+            `INSERT INTO user_skills(user_id,skill_id) VALUES ($1,$2) ON CONFLICT (user_id,skill_id) DO NOTHING RETURNING user_id`,
+            [user_id, skillId]
+        );
+        if (insertionResult.rows.length > 0){
             wasAdded = true;
         }
-       await sql`COMMIT`;
+        await client.query('COMMIT');
         
     }catch(error){
-        await sql`ROLLBACK`;
+        await client.query('ROLLBACK');
         throw new ApiError(405,"Error in Adding a skilll ");
-    }
-    if (!wasAdded) {
-        res.status(200).json({"message":"User already has this skill "});
+    } finally {
+        client.release();
     }
 
-    res.status(200).json({"message":"skill has been added to skills successfully "});
+    if (!wasAdded) {
+        return res.status(200).json({"message":"User already has this skill "});
+    }
+
+    return res.status(200).json({"message":"skill has been added to skills successfully "});
 })
 
 const removeSkill = AsyncHandler(async(req:AuthenticatedRequest,res,next)=>{
@@ -142,10 +172,13 @@ const removeSkill = AsyncHandler(async(req:AuthenticatedRequest,res,next)=>{
     if (!user_id) throw new ApiError(401,"Authentication Error ");
     const {skill} = req.body;
     if (!skill || skill.trim() === "") throw new ApiError(400,"Select a skill to remove");
-    const result = await sql`DELETE FROM user_skills WHERE user_id = ${user_id} AND skill_id = (SELECT skill_id FROM skills WHERE name = ${skill.trim()}) RETURNING user_id ;`;
-   if (result.length === 0 ) throw new ApiError(404,"Skill not found");
+    const result = await pool.query(
+        `DELETE FROM user_skills WHERE user_id=$1 AND skill_id=(SELECT skill_id FROM skills WHERE name=$2) RETURNING user_id`,
+        [user_id, skill.trim()]
+    );
+    if (result.rows.length === 0) throw new ApiError(404,"Skill not found");
    
-   res.status(200).json({"message":"skill has been removed successfully "});
+    return res.status(200).json({"message":"skill has been removed successfully "});
     
 })
 
@@ -160,19 +193,24 @@ const applyForJob = AsyncHandler(async(req:AuthenticatedRequest,res,next)=>{
     const resumePublicId = user.resume_public_id;
     const {job_id} = req.body;
     if (!job_id) throw new ApiError(400,"Job Id is required");
-    const [job] = await sql`SELECT is_active FROM jobs WHERE job_id = ${job_id}`;
-    if (!job || !job.is_active ) throw new ApiError(404,"Job Not more active");
+    const jobResult = await pool.query('SELECT is_active FROM jobs WHERE job_id = $1', [job_id]);
+    if (jobResult.rows.length === 0 || !jobResult.rows[0].is_active) throw new ApiError(404,"Job Not more active");
     const now = Date.now();
 
     const subtime = req.user?.subscription ? new Date(req.user.subscription).getTime() : 0;
     const isSubscribed = subtime > now;
 
-    const [existingApplication] = await sql`SELECT * FROM applications WHERE job_id = ${job_id} AND applicant_id = ${applicantId}`;
-    if (existingApplication) throw new ApiError(409,"You have already applied for this job");
+    const existingApp = await pool.query('SELECT * FROM applications WHERE job_id=$1 AND applicant_id=$2', [job_id, applicantId]);
+    if (existingApp.rows.length > 0) throw new ApiError(409,"You have already applied for this job");
 
     let newApplication;
     try{
-        [newApplication] = await sql`INSERT INTO applications(job_id,applicant_id,applicant_email,resume,resume_public_id,subscribed) VALUES(${job_id},${applicantId},${user.email},${resume},${resumePublicId},${isSubscribed}) RETURNING *`;
+        const result = await pool.query(
+            `INSERT INTO applications(job_id,applicant_id,applicant_email,resume,resume_public_id,subscribed)
+             VALUES($1,$2,$3,$4,$5,$6) RETURNING *`,
+            [job_id,applicantId,user.email,resume,resumePublicId,isSubscribed]
+        );
+        newApplication = result.rows[0];
     }catch(error:any){
         if(error.code === '23505'){
             throw new ApiError(409,"You have already applied for this job");
@@ -186,8 +224,14 @@ const getAllApplications = AsyncHandler(async(req:AuthenticatedRequest,res,next)
     const user = req.user;
     if (!user) throw new ApiError(401,"Authentication Error ");
     if (user.role === 'recruiter') throw new ApiError(403,"Recruiter can't apply for Jobs");
-    const applications = await sql`SELECT a.* ,j.title AS job_title,j.salary AS job_salary,j.location AS job_location FROM applications a JOIN jobs j ON a.job_id = j.job_id WHERE a.applicant_id = ${req.user?.user_id}`;
-    return res.status(200).json({"message":"Applications Fetched Successfully","applications":applications});
+    const result = await pool.query(
+        `SELECT a.*,j.title AS job_title,j.salary AS job_salary,j.location AS job_location
+         FROM applications a
+         JOIN jobs j ON a.job_id = j.job_id
+         WHERE a.applicant_id = $1`,
+        [req.user?.user_id]
+    );
+    return res.status(200).json({"message":"Applications Fetched Successfully","applications":result.rows});
 })
 
 

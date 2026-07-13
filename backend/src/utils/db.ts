@@ -1,6 +1,9 @@
-import {neon} from '@neondatabase/serverless'
+import pg from 'pg';
 import dotenv from 'dotenv';
 dotenv.config();
-const sql = neon(process.env.DB_URL as string);
 
-export {sql};
+const { Pool } = pg;
+
+export const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+});

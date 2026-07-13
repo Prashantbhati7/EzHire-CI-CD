@@ -1,11 +1,6 @@
 import { redisClient } from "./utils/redis.js";
 import ApiError from "./utils/ApiError.js";
 
-// No-op for Redis queue connection (as redisClient handles its own connection)
-export const connectKafka = async () => {
-    console.log("connectKafka called (noop for Redis queue)");
-    return null;
-};
 
 // Publish message to Redis list queue
 export const PublishToTopic = async (topic: string, message: any) => {
