@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { job_service } from '@/context/appContext';
 import { Job } from '@/type';
-import axios from 'axios';
+import api from '@/lib/api';
 import { Briefcase, Filter, Loader, MapPin, Search, X} from 'lucide-react';
 
 
@@ -23,7 +23,7 @@ const JobsPage = () => {
     const fetchJobs = async()=>{
         setloading(true);
         try{
-            const {data} = await axios.get(`${job_service}/api/job?title=${title}&location=${location}`,{withCredentials:true});
+            const {data} = await api.get(`${job_service}/api/job?title=${title}&location=${location}`);
             setJobs(data.jobs);
            // toast.success(data.message);
         }catch(error:any){

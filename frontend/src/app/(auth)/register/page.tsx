@@ -1,13 +1,10 @@
 "use client"
 
 import { auth_service, UseAppData } from "@/context/appContext";
-import axios from "axios";
+import api, { saveToken } from "@/lib/api";
 import { redirect } from "next/navigation";
-
 import { useState } from "react";
 import toast from "react-hot-toast";
-
-import Cookies from 'js-cookie';
 import { Label } from "@/components/ui/label";
 import { ArrowRight,  Lock, Mail, NotebookIcon, PenIcon, PhoneCall, User } from "lucide-react";
 import Link from "next/link";
@@ -55,7 +52,7 @@ const RegisterPage = () => {
       }
       try{
         console.log("form data is ",formData);
-        const response = await axios.post(`${auth_service}/api/auth/register`,formData,{withCredentials:true});
+        const response = await api.post(`${auth_service}/api/auth/register`,formData);
          
         if (response.data.user) {
           console.log("user is ",response.data.user);
@@ -63,7 +60,8 @@ const RegisterPage = () => {
           setIsAuth(true);
           setLoading(false);
           toast.success(response.data.message);
-          // Cookies.set('token', response.data.token,{expires: 15,secure:true,path:'/'});
+          saveToken(response.data.token);
+          // cookie is also set by backend as fallback
           setEmail("");
           setPassword("");
           // redirect('/');

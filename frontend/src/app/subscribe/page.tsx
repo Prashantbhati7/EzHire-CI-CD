@@ -4,7 +4,7 @@ import useRazorpay from '@/components/scriptLoader'
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { payment_service, UseAppData } from '@/context/appContext';
-import axios from 'axios';
+import api from '@/lib/api';
 import { error } from 'console';
 import { CheckCircle, Crown } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -19,9 +19,7 @@ const SubscriptionPage = () => {
     const handleSubscribe = async()=>{
          setLoading(true);
         //  try{
-         const {data} = await axios.post(`${payment_service}/api/payment/checkout`,
-            {}
-            ,{withCredentials:true})
+         const {data} = await api.post(`${payment_service}/api/payment/checkout`,{})
             const order = data.order;
             console.log("order recieved is ",order);
          const options = {
@@ -34,8 +32,8 @@ const SubscriptionPage = () => {
                 handler:async function(response:any){
                     const {razorpay_order_id,razorpay_payment_id,razorpay_signature} = response;
                     try{
-                        const {data} = await axios.post(`${payment_service}/api/payment/verify`,
-                            {razorpay_order_id,razorpay_payment_id,razorpay_signature},{withCredentials:true});
+                        const {data} = await api.post(`${payment_service}/api/payment/verify`,
+                            {razorpay_order_id,razorpay_payment_id,razorpay_signature});
                         toast.success(data.message);
                         setUser(data.user);
                         setLoading(false);

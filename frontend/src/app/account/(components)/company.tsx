@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { job_service } from "@/context/appContext";
 
 import { Company as companyType } from "@/type";
-import axios from "axios";
+import api from "@/lib/api";
 import { Briefcase, Building,  Building2,  Eye, FileText, Globe, Image,  LoaderCircle, Plus, Trash } from "lucide-react";
 import Link from "next/link";
 
@@ -39,7 +39,7 @@ const Company = () => {
     const fetchCompanies = async()=>{
       setLoading(true);
       try{
-        const {data} = await axios.get(`${job_service}/api/company`,{withCredentials:true});
+        const {data} = await api.get(`${job_service}/api/company`);
         console.log("all comapnies are ",data.companies);
         setComapanies(data.companies);
       }catch(error:any){
@@ -61,7 +61,7 @@ const Company = () => {
         formData.append('description',description);
         formData.append('website',website);
         formData.append('file',logo as File);
-        const {data} = await axios.post(`${job_service}/api/company`,formData,{withCredentials:true});
+        const {data} = await api.post(`${job_service}/api/company`,formData);
         toast.success(data.message);
         clearData();
         fetchCompanies();
@@ -74,7 +74,7 @@ const Company = () => {
     const deleteCompany = async(companyId:string)=>{
       setBtnLoading(true);
       try{
-        const {data} = await axios.delete(`${job_service}/api/company/${companyId}`,{withCredentials:true});
+        const {data} = await api.delete(`${job_service}/api/company/${companyId}`);
         toast.success(data.message);
         fetchCompanies();
       }catch(error:any){

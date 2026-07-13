@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { job_service, UseAppData } from "@/context/appContext";
 import { Company, Job} from "@/type";
-import axios from "axios";
+import api from "@/lib/api";
 import { Briefcase, Building2, Check, CheckCircle, Clock, DollarSign, Eye, FileText, Globe, Laptop, LocateIcon, MapPin, Pencil, Plus, Trash, Users, XCircle } from "lucide-react";
 import Link from "next/link";
 
@@ -71,7 +71,7 @@ const  CompanyPage= () => {
                 isActive
             }
             
-            const {data} = await axios.post(`${job_service}/api/job`,jobData,{withCredentials:true});
+            const {data} = await api.post(`${job_service}/api/job`,jobData);
             toast.success(data.message);
             clearData();
             setIsUpdatedModalOpen(false);
@@ -120,7 +120,7 @@ const  CompanyPage= () => {
                 is_active:isActive,
                 company_id:Number(id)
             }
-            const {data} = await axios.put(`${job_service}/api/job/${selectedJob.job_id}`,updateData,{withCredentials:true});
+            const {data} = await api.put(`${job_service}/api/job/${selectedJob.job_id}`,updateData);
             toast.success(data.message);
             clearData();
             setIsUpdatedModalOpen(false);
@@ -136,7 +136,7 @@ const  CompanyPage= () => {
     const deleteHanlder = async(jobId:number)=>{
         setBtnLoading(true);
         try{
-            const {data} = await axios.delete(`${job_service}/api/job/${jobId}`,{withCredentials:true});
+            const {data} = await api.delete(`${job_service}/api/job/${jobId}`);
             toast.success(data.message);
             fetchCompany();
         }catch(error:any){
@@ -152,7 +152,7 @@ const  CompanyPage= () => {
         setLoading(true);
         try{
             console.log("sending req to ",`${job_service}/api/company/${id}`);
-            const {data} = await axios.get(`${job_service}/api/company/${id}`,{withCredentials:true});
+            const {data} = await api.get(`${job_service}/api/company/${id}`);
             console.log("fetched successufully ",data);
             setComapany(data.company);
             console.log("company is ",data.company);

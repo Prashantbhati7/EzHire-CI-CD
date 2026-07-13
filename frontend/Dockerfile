@@ -13,7 +13,14 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-RUN npm run build 
+# NEXT_PUBLIC_* vars must be baked in at build time
+ARG NEXT_PUBLIC_BACKEND_URI
+ARG NEXT_PUBLIC_RAZORPAY_KEY
+
+ENV NEXT_PUBLIC_BACKEND_URI=$NEXT_PUBLIC_BACKEND_URI
+ENV NEXT_PUBLIC_RAZORPAY_KEY=$NEXT_PUBLIC_RAZORPAY_KEY
+
+RUN npm run build
 
 FROM node:22-alpine AS runner
 
@@ -28,5 +35,4 @@ COPY --from=builder /app/package.json ./package.json
 
 EXPOSE 3000
 
-CMD ["npm","start"]
-
+CMD ["npm", "start"]

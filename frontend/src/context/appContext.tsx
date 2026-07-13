@@ -1,6 +1,7 @@
 "use client";
 import { AppProviderProps,AppContextType ,User, Application } from "@/type";
-import axios from "axios";
+import api, { clearToken, saveToken } from "@/lib/api";
+import axios from 'axios';
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import toast, { Toaster } from "react-hot-toast";
@@ -54,7 +55,7 @@ const AppProvider:React.FC<AppProviderProps> = ({children})=>{
     const fetchUser = async()=>{
         setLoading(true);
         try{
-            const response = await axios.get(`${user_service}/api/user/profile` ,{withCredentials:true});
+            const response = await api.get(`${user_service}/api/user/profile`);
             console.log("response is ",response);
             const freshUser = response.data.user as User;
             setUser(freshUser);
@@ -70,7 +71,7 @@ const AppProvider:React.FC<AppProviderProps> = ({children})=>{
     const updateProfilePic = async(formData:any)=>{
         setLoading(true);
         try{
-            const {data} = await axios.patch(`${user_service}/api/user/profile/pic`,formData,{withCredentials:true});
+            const {data} = await api.patch(`${user_service}/api/user/profile/pic`,formData);
             toast.success(data.message);
             fetchUser();  
         }catch(error:any){
@@ -83,7 +84,7 @@ const AppProvider:React.FC<AppProviderProps> = ({children})=>{
     const updateResume = async(formData:any)=>{
         setLoading(true);
         try{
-            const {data} = await axios.patch(`${user_service}/api/user/resume`,formData,{withCredentials:true});
+            const {data} = await api.patch(`${user_service}/api/user/resume`,formData);
             toast.success(data.message);
             fetchUser();  
         }catch(error:any){
@@ -96,7 +97,7 @@ const AppProvider:React.FC<AppProviderProps> = ({children})=>{
     const updateUser = async(name:string,phone_number:string,bio:string)=>{
         setBtnLoading(true);
         try{
-            const {data} = await axios.patch(`${user_service}/api/user/profile`,{name,phone_number,bio},{withCredentials:true});
+            const {data} = await api.patch(`${user_service}/api/user/profile`,{name,phone_number,bio});
             toast.success(data.message);
             fetchUser();    // it will updata the user states to new updated one 
         }catch(error:any){
@@ -110,7 +111,7 @@ const AppProvider:React.FC<AppProviderProps> = ({children})=>{
     const addSkill = async(skill:string,setSkill:React.Dispatch<React.SetStateAction<string | "">>)=>{
         setBtnLoading(true);
         try{
-            const {data} = await axios.patch(`${user_service}/api/user/skills`,{skill},{withCredentials:true});
+            const {data} = await api.patch(`${user_service}/api/user/skills`,{skill});
             toast.success(data.message);
             setSkill("");
             fetchUser();   
@@ -124,7 +125,7 @@ const AppProvider:React.FC<AppProviderProps> = ({children})=>{
     const removeSkill = async(skill:string)=>{
         setBtnLoading(true);
         try{
-            const {data} = await axios.post(`${user_service}/api/user/skills/remove`,{skill},{withCredentials:true});
+            const {data} = await api.post(`${user_service}/api/user/skills/remove`,{skill});
             toast.success(data.message);
             fetchUser();
         }catch(error:any){
@@ -136,7 +137,8 @@ const AppProvider:React.FC<AppProviderProps> = ({children})=>{
     const logout = async()=>{
         setLoading(true);
         try{
-            const {data} = await axios.get(`${auth_service}/api/auth/logout`,{withCredentials:true});
+            const {data} = await api.get(`${auth_service}/api/auth/logout`);
+            clearToken();
             toast.success(data.message)
         }
         catch(error:any){
@@ -153,7 +155,7 @@ const AppProvider:React.FC<AppProviderProps> = ({children})=>{
         setBtnLoading(true);
         try{
             
-            const {data} = await axios.post(`${user_service}/api/user/job`,{job_id},{withCredentials:true});
+            const {data} = await api.post(`${user_service}/api/user/job`,{job_id});
             toast.success(data.message || "Job applied successfully");
             
         }catch(error:any){
@@ -167,7 +169,7 @@ const AppProvider:React.FC<AppProviderProps> = ({children})=>{
 
     const fetchApplications = async()=>{
         try{
-            const {data} = await axios.get(`${user_service}/api/user/job`,{withCredentials:true});
+            const {data} = await api.get(`${user_service}/api/user/job`);
             setApplications(data.applications);
         }catch(error:any){
             console.log(error);

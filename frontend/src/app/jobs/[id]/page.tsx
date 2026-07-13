@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { job_service, UseAppData } from '@/context/appContext'
 import { Application, Job } from '@/type';
-import axios from 'axios';
+import api from '@/lib/api';
 import { ArrowRight, Briefcase,   Building2,  CheckCircle2, DollarSign, MapPin, Users2 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -24,7 +24,7 @@ const JobPage = () => {
     const [loading,setloading] = useState(true);
     const fetchSingleJob = async()=>{
         try{
-            const {data} = await axios.get(`${job_service}/api/job/${id}`)
+            const {data} = await api.get(`${job_service}/api/job/${id}`)
             setJob(data.job);
             setloading(false);
         }catch(error:any){
@@ -44,7 +44,7 @@ const JobPage = () => {
 
     const fetchJobApplications = async()=>{
         try{
-            const {data} = await axios.get(`${job_service}/api/job/${id}/applications`,{withCredentials:true});
+            const {data} = await api.get(`${job_service}/api/job/${id}/applications`);
             setJobApplicatoins(data.applications);
         }catch(error){
             console.log(error);
@@ -80,7 +80,7 @@ const JobPage = () => {
     const updateApplicationHandler = async(id:number)=>{
         if (value==='') return toast.error("please give valid input");
         try{
-            const {data} = await axios.patch(`${job_service}/api/application/${id}`,{status:value},{withCredentials:true});
+            const {data} = await api.patch(`${job_service}/api/application/${id}`,{status:value});
             toast.success(data.message);
             fetchJobApplications();
         }catch(error:any){

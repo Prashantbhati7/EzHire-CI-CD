@@ -123,7 +123,7 @@ async function initDb(){
 (async () => {
     try {
         await initDb();
-        const PORT = process.env.PORT || 3000;
+        const PORT = process.env.PORT || 5002;
         app.listen(PORT, () => console.log(`Backend monolith is running on PORT ${PORT}`));
     } catch (err) {
         console.error("Failed to initialize database or start server:", err);

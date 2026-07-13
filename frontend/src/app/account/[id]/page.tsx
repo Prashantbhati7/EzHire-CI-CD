@@ -2,7 +2,7 @@
 
 import Loading from "@/components/loading";
 import { User } from "@/type";
-import axios from "axios";
+import api from "@/lib/api";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
@@ -19,7 +19,7 @@ const Userpage = () => {
     const fetchUser = async()=>{
         try{
             setLoading(true);
-            const {data} = await axios.get(`${user_service}/api/user/${id}`,{withCredentials:true});
+            const {data} = await api.get(`${user_service}/api/user/${id}`);
             setUser(data.user);
             console.log('data is ',data);
         }
